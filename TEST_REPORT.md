@@ -1,5 +1,32 @@
 # 最近一次测试报告
 
+## 吸收 main 第四轮改进（2026-12-01）
+
+在 Debian 13 Linux amd64 的临时源码目录使用 Node 24.22.1、Go 1.26.10，先执行 `npm ci`、`npm run geoip:download` 和 `npm run build`，然后用最终源码重新完整构建。GeoIP 下载为 2026-12，内置前端及 Linux amd64、arm64 两个 Agent 构建通过。浏览器验收使用实际 Chromium、回环随机端口、临时 SQLite、隔离测试凭据及禁用调度的主控；原生 Agent 验收使用 Linux amd64 实际前台程序。
+
+| 编号 | 功能及操作 | 预期与实测证据 | 状态 |
+| --- | --- | --- | --- |
+| R4B01 | 未登录打开带 `edit`、`apiIndex` 和其他参数的后台安全入口，再登录和刷新 | 密码验证前只显示登录；成功后打开指定节点，移除 `edit`、保留其余参数；刷新不再打开弹窗 | 通过 |
+| R4B02 | 已登录打开带 hash 参数的后台链接，编辑隐藏节点名称并刷新 | 管理员打开正确的节点；真实编辑 API 返回 200，名称写入 SQLite 并在刷新后可见 | 通过 |
+| R4B03 | 打开不存在的 UUID 和格式错误的节点参数 | 保持后台节点列表，移除无效 `edit`，保留其余参数 | 通过 |
+| R4B04 | 从公开看板 hash 和旧 `/admin` 路径访问编辑链接 | 不进入管理登录或编辑弹窗 | 通过 |
+| R4B05 | 在节点列表返回后继续拦住设置响应 | 设置就绪前不显示弹窗；读取到关闭 WSS 的设置后，编辑表单显示实际生效的 HTTP 模式 | 通过 |
+| R4B06 | 真实上报不同 RX/TX 值，查看 1440 px 桌面和 375 px 手机圆环卡片 | 接收在前、发送在后。实时速率为 `↓ 1 KB/s`、`↑ 2 KB/s`，累计流量为 `↓ 4 MB`、`↑ 8 MB` | 通过 |
+| R4B07 | 在启用 TOTP 的后台打开节点链接，先输入密码，再输入动态码 | 完成第二因素前保持登录界面，成功后打开正确节点，刷新不再打开 | 通过 |
+| R4B08 | 从已打开的后台设置页修改 hash，关闭编辑弹窗后刷新列表 | 切到节点页并打开正确弹窗，保留重复的其他参数；关闭后不重复弹出 | 通过 |
+| R4B09 | 首次读取节点列表返回 503，再点后台刷新 | 保留待处理的 `edit`；第二次真实请求返回 200 后打开弹窗并清理参数 | 通过 |
+
+9 项 Chromium 验收均通过，无页面脚本异常。原始证据在 `/tmp/jan-monitor-round4-ZrCQed23/evidence/round4-browser.json` 及同目录的编辑与双视口卡片截图。
+
+| 回归命令 | 最终结果与证据 |
+| --- | --- |
+| `npm run test:all` | Node 220/220、Agent 配置、Go vet/test 均通过，见 `evidence/test-all.log`。 |
+| `npm run test:acceptance` | 主控 19/19、真实 Linux amd64 Agent 9/9 通过，见 `evidence/acceptance.log`。 |
+| `npm run test:settings-browser` | 8/8 通过，包括新增的 AS08 直达编辑和刷新回归，见 `evidence/settings/browser.json`。 |
+| `npm run test:theme` | 15/15 通过，包括现有安全入口、私人看板、TOTP 和隔离 HTTPS/WSS，见 `evidence/theme/browser.json`。 |
+
+首次 AS08 误把隐藏弹窗仍在 DOM 中当作自动打开，改为检查可见性后完整重跑通过。既有 `admin-security.test.js` S03 的旧 WebSocket 会话断言失败一次，单测和全套重跑均通过。主题验收的独立 Chromium 首次启动超时，改用适配隔离 root 环境的临时启动脚本后重跑通过。验收覆盖隔离环境和构建产物。
+
 ## Issue #1、#2 修复的生产发布与清理（2026-11-14）
 
 提交 **9c1cb7d** 于北京时间 **20:31:39** 部署至 https://jm.zedy.cc，生产镜像 **sha256:21d0d9fc73d8d2696248c00509189f5ed34428a6f943293fec5655ffa83a507c**。未登录生产后台，未修改生产配置。

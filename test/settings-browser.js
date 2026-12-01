@@ -149,6 +149,22 @@ try {
     }
     return layouts;
   });
+  await step('AS08', '节点编辑直达', '打开带 edit 和 apiIndex 的安全后台入口，再刷新页面', '打开指定节点，保留 apiIndex，刷新后停在节点列表', async () => {
+    const current = await context({ authenticated: true });
+    try {
+      const adminUrl = `${fixture.base}/${fixture.config.ADMIN_PATH}`;
+      const view = await open(current, `${adminUrl}?edit=${fixture.visible}&apiIndex=0`);
+      const modal = view.locator('.edit-server-modal');
+      await modal.waitFor();
+      assert.equal(await modal.locator('[name="edit_name"]').inputValue(), '示例节点');
+      await view.waitForURL(`${adminUrl}#/admin?apiIndex=0`);
+      await view.reload();
+      await view.locator(`[data-server-id="${fixture.visible}"]`).waitFor();
+      assert.equal(await modal.isVisible(), false);
+      assert.equal(view.url(), `${adminUrl}#/admin?apiIndex=0`);
+      return { openedRequestedNode: true, apiIndexPreserved: true, reopenedAfterRefresh: false };
+    } finally { await current.close(); }
+  });
   for (const [id, mode] of [['AS05', 'headers'], ['AS06', 'body']]) {
     await step(id, `启动配置超时：${mode}`, '隔离代理挂起配置响应，实际等待启动请求超时', '15 秒后显示可刷新重试提示，保留认证令牌', async () => {
       configMode = mode;

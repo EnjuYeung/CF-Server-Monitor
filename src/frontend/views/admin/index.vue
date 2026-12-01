@@ -447,7 +447,7 @@ const currentOrigin = computed(() => window.location.origin)
 const syncApiIndexQuery = () => {
   if (!isMultipleMode.value) return
   if (String(route.query.apiIndex ?? '') === String(selectedApiIndex.value)) return
-  router.replace({
+  return router.replace({
     path: '/admin',
     query: {
       ...route.query,
@@ -751,6 +751,22 @@ const copyServerSpec = async ({ key, text } = {}) => {
   }
 }
 
+const loadAdminContext = async () => {
+  const apiIndex = selectedApiIndex.value
+  const versionLoad = loadLatestAgentVersion()
+  const [settingsLoaded, serversLoaded] = await Promise.all([loadSettings(), loadServers()])
+  const { edit, ...query } = route.query
+  if (settingsLoaded && serversLoaded && apiIndex === selectedApiIndex.value && edit !== undefined) {
+    const server = typeof edit === 'string' && servers.value.find(server => server.id === edit)
+    const failure = await router.replace({ name: 'Admin', query })
+    if (!failure && server && apiIndex === selectedApiIndex.value) {
+      activeTab.value = 'servers'
+      openEditModal(server)
+    }
+  }
+  return versionLoad
+}
+
 const handleLogin = async () => {
   if (loginLoading.value) return
   loginError.value = ''
@@ -766,12 +782,8 @@ const handleLogin = async () => {
     loginForm.value.password = ''; loginForm.value.code = ''
     requiresTwoFactor.value = false
     isLoggedIn.value = true
-    syncApiIndexQuery()
-    await Promise.all([
-      loadSettings(),
-      loadServers(),
-      loadLatestAgentVersion()
-    ])
+    await syncApiIndexQuery()
+    await loadAdminContext()
   } else {
     loginError.value = trans.value[result.error] || trans.value.securityRequestFailed
     loginForm.value.code = ''
@@ -804,12 +816,8 @@ const initAdmin = async () => {
   const hasCreds = checkLoginStatus()
   if (hasCreds) {
     isLoggedIn.value = true
-    syncApiIndexQuery()
-    await Promise.all([
-      loadSettings(),
-      loadServers(),
-      loadLatestAgentVersion()
-    ])
+    await syncApiIndexQuery()
+    await loadAdminContext()
   } else {
     loginError.value = ''
   }
@@ -835,18 +843,14 @@ const switchAdminSite = async () => {
   resetAdminContext()
   adminSiteLoading.value = true
   try {
-    await Promise.all([
-      loadSettings(),
-      loadServers(),
-      loadLatestAgentVersion()
-    ])
+    await loadAdminContext()
   } finally {
     adminSiteLoading.value = false
   }
 }
 
 const handleAdminApiIndexChange = async () => {
-  syncApiIndexQuery()
+  await syncApiIndexQuery()
   await switchAdminSite()
 }
 
@@ -872,8 +876,9 @@ const loadLatestAgentVersion = async () => {
 
 const loadSettings = async () => {
   try {
+    const apiIndex = selectedApiIndex.value
     const result = await adminApiForSite({ action: 'get_settings' })
-    if (!result.error) {
+    if (!result.error && apiIndex === selectedApiIndex.value) {
       const data = result.data
       const settingsData = data.settings || {}
       notificationDeliveryIssue.value = data.notification_delivery_issue || null
@@ -919,6 +924,7 @@ const loadSettings = async () => {
       }
       changeAdminPassword.value = !String(settings.value.username || '').trim()
       apiSecret.value = data.api_secret || ''
+      return true
     }
   } catch (e) {
     console.error('[ERROR] Load settings failed:', e)
@@ -1054,14 +1060,16 @@ const saveSettings = async () => {
 
 const loadServers = async () => {
   try {
+    const apiIndex = selectedApiIndex.value
     const result = await adminApiForSite({ action: 'list' })
-    if (!result.error) {
+    if (!result.error && apiIndex === selectedApiIndex.value) {
       const data = result.data
       servers.value = data.servers || []
       stats.value = data.stats || { total: servers.value.length, online: 0, offline: servers.value.length, avg_cpu: 0 }
 
       const serverGroups = [...new Set(servers.value.map(s => s.server_group || trans.value.default))]
       groups.value = serverGroups
+      return true
     }
   } catch (e) {
     console.error('[ERROR] Load servers failed:', e)
@@ -1069,6 +1077,7 @@ const loadServers = async () => {
 }
 
 const refreshServers = async () => {
+  if (route.query.edit !== undefined) return loadAdminContext()
   await Promise.all([
     loadServers(),
     loadLatestAgentVersion()
@@ -1507,6 +1516,12 @@ watch(() => route.query.apiIndex, async (value) => {
     await switchAdminSite()
   } else {
     loginError.value = ''
+  }
+})
+
+watch([() => route.query.edit, () => route.query.apiIndex], ([edit, apiIndex], [previousEdit, previousApiIndex]) => {
+  if (isLoggedIn.value && edit !== undefined && edit !== previousEdit && normalizeApiIndex(apiIndex) === normalizeApiIndex(previousApiIndex)) {
+    loadAdminContext()
   }
 })
 

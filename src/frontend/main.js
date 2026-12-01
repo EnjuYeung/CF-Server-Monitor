@@ -5,7 +5,7 @@ import './styles/main.css'
 import './styles/light.css'
 import { applyDefaultLanguage, currentLang, resolveLanguagePreference, translations } from './utils/i18n'
 import { http, clearAuthToken } from './utils/http'
-import { isAdminEntryPage, updateAdminAccess } from './utils/adminAccess.js'
+import { updateAdminAccess } from './utils/adminAccess.js'
 import { initConfig } from './utils/config'
 import { LAST_AGENT_VERSION, VERSION } from './utils/api'
 import { applyDefaultTheme } from './composables/useTheme'
@@ -17,7 +17,6 @@ const getTranslation = () => {
 const trans = () => getTranslation()
 
 async function initApp() {
-  if (isAdminEntryPage) await router.replace({ path: '/admin', query: Object.fromEntries(new URLSearchParams(window.location.search)) });
   const loadingText = document.querySelector('#loading .loading-text');
   if (loadingText) loadingText.textContent = `$ ${trans().initializing}`;
   await initConfig();
